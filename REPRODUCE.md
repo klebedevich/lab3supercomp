@@ -16,7 +16,7 @@
 
 ```bash
 cd ~
-git clone https://github.com/klebedevich/lab3supercomp.git courseworksupercomp
+git clone https://github.com/klebedevich/coursework-supercomputers.git courseworksupercomp
 ```
 
 ### Проверка стенда
