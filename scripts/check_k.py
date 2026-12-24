@@ -3,7 +3,7 @@ import csv
 import subprocess
 import itertools
 from pathlib import Path
-import numpy as np
+from collections import Counter
 
 ROOT = Path(__file__).resolve().parents[1]
 work = ROOT / "build/k_check"
@@ -14,14 +14,20 @@ src = (ROOT / "src/kmeans.c").read_text()
 token = "uint32_t seed = 42;"
 if src.count(token) != 1:
     raise ValueError("Check the initialization in kmeans.c")
-def pairs(a):
-    return (a*(a-1)//2).sum()
+def pairs(counts):
+    return sum(n * (n - 1) // 2 for n in counts)
 
-def ari(x, y, k):
-    table = np.bincount(x*k+y, minlength=k*k).reshape(k,k)
-    a,b = pairs(table.sum(axis=0)), pairs(table.sum(axis=1))
-    expected = float(a)*float(b)/(len(x)*(len(x)-1)/2)
-    return (pairs(table)-expected)/((a+b)/2-expected)
+
+def ari(x, y):
+    if len(x) != len(y) or len(x) < 2:
+        raise ValueError("Invalid assignment sizes")
+    shared = pairs(Counter(zip(x, y)).values())
+    a = pairs(Counter(x).values())
+    b = pairs(Counter(y).values())
+    expected = float(a * b) / (len(x) * (len(x) - 1) / 2)
+    denominator = (a + b) / 2 - expected
+    return (shared - expected) / denominator if denominator else 1.0
+
 
 labels = {3:{},5:{}}
 with (out/'seeds.csv').open('w') as f:
@@ -48,11 +54,14 @@ with (out/'seeds.csv').open('w') as f:
             if k in labels:
                 import shutil
                 shutil.copyfile(work/'run/clusters.csv',out/f'k{k}_seed{seed}.csv')
-                labels[k][seed]=np.loadtxt(work/'run/assignments.csv',delimiter=',',skiprows=1,usecols=1,dtype=int)-1
+                with (work/'run/assignments.csv').open() as assignments:
+                    rows = csv.reader(assignments)
+                    next(rows)
+                    labels[k][seed] = bytes(int(row[1]) for row in rows)
         print('Finished seed',seed,flush=True)
 with (out/'stability.csv').open('w') as f:
     w=csv.writer(f,lineterminator='\n')
     w.writerow(['k','seed1','seed2','adjusted_rand_index'])
     for k, group in labels.items():
         for a,b in itertools.combinations(group,2):
-            w.writerow([k,a,b,ari(group[a],group[b],k)])
+            w.writerow([k,a,b,ari(group[a],group[b])])

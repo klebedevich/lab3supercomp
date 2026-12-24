@@ -33,6 +33,13 @@ for record in Path("results/checksums.sha256").read_text().splitlines():
 subprocess.run(["make","verify"],check=True)
 sha=digest(Path("build/seq/assignments.csv"))
 require(sha==Path("results/cn01/assignments.sha256").read_text().split()[0],"assignment hash")
+quartiles = read(Path("build/seq/quartiles.csv"))
+saved = read(out/"quartiles.csv")
+require(len(quartiles) == len(saved) == 15, "quartile rows")
+for actual, reference in zip(quartiles, saved):
+    require((actual["cluster"], actual["feature"]) == (reference["cluster"], reference["feature"]), "quartile order")
+    for field in ("q25", "median", "q75", "mean"):
+        require(close(actual[field], reference[field]), (actual["cluster"], actual["feature"], field))
 runs=read(p/"times.csv")
 checks=read(p/"checks.csv")
 summary=read(p/"summary.csv")
@@ -93,4 +100,4 @@ with (out/'timing.csv').open('w') as f:
             for field,v in [(mean,t),(speed,ratio),(eff,100*ratio/workers[mode])]:
                 require(abs(float(r[field])-v)<5.1e-7,(mode,field))
         w.writerow([mode,*[f'{v:.6f}' for v in [*[avg(mode,k) for k in cols],min(values),max(values),statistics.stdev(values),avg(mode,'wall_s')-avg(mode,'total_s')]]])
-print("PASS: input hash, assignments, 48 runs, placement, 40 timing records, 8 summaries and final cluster tables")
+print("PASS: input hash, assignments, 48 runs, placement, 40 timing records, 8 summaries, quartiles and final cluster tables")

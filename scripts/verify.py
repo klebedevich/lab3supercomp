@@ -1,6 +1,8 @@
 """Check the C output independently against the original asteroid catalogue."""
 import csv
 import math
+import statistics
+from array import array
 import sys
 from itertools import zip_longest
 from pathlib import Path
@@ -22,6 +24,7 @@ def verify(reference, output):
     totals = [[0.0]*5 for _ in clusters]
     counts = [[0]*5 for _ in clusters]
     sse = [0.0]*len(clusters)
+    features = [[array("d") for _ in keys[:3]] for _ in clusters]
     n = 0
     with open(reference, encoding="utf-8-sig", newline="") as src, open(output / "assignments.csv") as labels:
         records = (row for row in csv.DictReader(src) if row["class"].strip() == "MBA")
@@ -32,6 +35,8 @@ def verify(reference, output):
             c = int(label["cluster"])-1
             check(0 <= c < len(clusters), "Invalid label")
             a, e, i = (float(row[k]) for k in keys[:3])
+            for column, value in zip(features[c], (a, e, i)):
+                column.append(value)
             distances = [((a-x)/sd[0])**2 + ((e-y)/sd[1])**2 + ((i-z)/sd[2])**2
                          for x, y, z in centers]
             check(distances[c] <= min(distances)+1e-10, f"Wrong cluster for {row['id']}")
@@ -55,6 +60,13 @@ def verify(reference, output):
                       f"Mean mismatch: cluster {c+1}, {key}")
             else:
                 check(not value, "Missing mean must be blank")
+    with (output / "quartiles.csv").open("w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["cluster", "feature", "q25", "median", "q75", "mean"])
+        for group, columns in enumerate(features, 1):
+            for name, values in zip(keys, columns):
+                quartiles = statistics.quantiles(values, method="inclusive")
+                writer.writerow([group, name, *quartiles, statistics.fmean(values)])
     print(f"Verified {n} IDs, nearest centers, counts, means and SSE for {len(clusters)} clusters")
 
 
