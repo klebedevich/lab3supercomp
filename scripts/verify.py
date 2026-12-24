@@ -1,0 +1,59 @@
+"""Check the C output independently against prepare.py's reference sample."""
+import csv
+import math
+import sys
+from itertools import zip_longest
+from pathlib import Path
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def verify(reference, output):
+    keys = ("a", "e", "i", "diameter", "albedo")
+    with open(output / "clusters.csv") as f:
+        clusters = list(csv.DictReader(f))
+    with open(Path(__file__).resolve().parents[1] / "results/mba_stats.csv") as f:
+        stats = {r["column"]: r for r in csv.DictReader(f)}
+    sd = [float(stats[key]["std_population"]) for key in keys[:3]]
+    centers = [tuple(float(row[key]) for key in keys[:3]) for row in clusters]
+    totals = [[0.0]*5 for _ in clusters]
+    counts = [[0]*5 for _ in clusters]
+    sse = [0.0]*len(clusters)
+    n = 0
+    with open(reference) as src, open(output / "assignments.csv") as labels:
+        for row, label in zip_longest(csv.DictReader(src), csv.DictReader(labels)):
+            check(row and label and row["id"] == label["id"], f"ID mismatch at record {n+1}")
+            c = int(label["cluster"])-1
+            check(0 <= c < len(clusters), "Invalid label")
+            a, e, i = (float(row[k]) for k in keys[:3])
+            distances = [((a-x)/sd[0])**2 + ((e-y)/sd[1])**2 + ((i-z)/sd[2])**2
+                         for x, y, z in centers]
+            check(distances[c] <= min(distances)+1e-10, f"Wrong cluster for {row['id']}")
+            sse[c] += distances[c]
+            for j, key in enumerate(keys):
+                if row[key]:
+                    totals[c][j] += float(row[key])
+                    counts[c][j] += 1
+            n += 1
+    check(n == int(stats["a"]["valid"]), "Unexpected number of records")
+    for c, cluster in enumerate(clusters):
+        check(int(cluster["cluster"]) == c+1, "Wrong group ID")
+        check(math.isclose(sse[c], float(cluster["sse"]), rel_tol=1e-9), "SSE mismatch")
+        check(abs(float(cluster["percent"])-100*counts[c][0]/n) < 1e-7, "Share mismatch")
+        for j, key in enumerate(keys):
+            count = counts[c][j]
+            check(count == int(cluster["count" if j < 3 else key+"_n"]), "Count mismatch")
+            value = cluster[key if j < 3 else key+"_mean"]
+            if count:
+                check(math.isclose(totals[c][j]/count, float(value), rel_tol=1e-9),
+                      f"Mean mismatch: cluster {c+1}, {key}")
+            else:
+                check(not value, "Missing mean must be blank")
+    print(f"Verified {n} IDs, nearest centers, counts, means and SSE for {len(clusters)} clusters")
+
+
+if __name__ == "__main__":
+    verify(Path(sys.argv[1]), Path(sys.argv[2]))
