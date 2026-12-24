@@ -1,0 +1,15 @@
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small, every node/.style={align=center},
+box/.style={draw=teal!80!black,fill=teal!5,minimum height=15mm,minimum width=44mm}]
+\draw[rounded corners,draw=gray,dashed] (-7.7,1.95) rectangle (7.7,-4.4);
+\node at (0,1.45) {Один физический Mac, среда виртуализации UTM};
+\node[box,fill=blue!5,minimum width=94mm] (client) at (0,0) {\textbf{client} · 2 vCPU · 2 ГиБ\\Сборка, запуск по SSH и через mpirun, сбор замеров};
+\node[fill=orange!12,minimum width=146mm,minimum height=7mm] (lan) at (0,-1.65) {Виртуальная сеть. Управление по SSH и обмен между процессами MPI};
+\draw[<->,>=Stealth] (client)--(lan);
+\foreach \x/\n in {-5/1,0/2,5/3}{
+\node[box] (c\n) at (\x,-3.25) {\textbf{cn0\n} · 2 vCPU\\1,5 ГиБ памяти\\Копия dataset.csv};
+\draw[<->,>=Stealth] (\x,-2)--(c\n);
+}
+\end{tikzpicture}
+\caption{Схема стенда. В распределённых запусках процесс 0 работает на cn01}
+\end{figure}

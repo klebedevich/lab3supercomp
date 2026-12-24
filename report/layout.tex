@@ -1,0 +1,21 @@
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small]
+\foreach \x/\host in {0/cn01,4/cn02,8/cn03}{
+\node at (\x,0) {\textbf{\host}};
+}
+\foreach \y/\name in {-.75/Эталон,-1.65/OpenMP,-2.55/MPI,-3.45/Гибрид}{
+\node[anchor=east] at (-2,\y) {\name};
+}
+\foreach \x/\y in {0/-.75,0/-2.55,4/-2.55,8/-2.55}{
+\draw[draw=teal!80!black,fill=teal!6] (\x-1.85,\y-.34) rectangle (\x+1.85,\y+.34);
+\node at (\x,\y) {1 поток};
+}
+\foreach \x/\y in {0/-1.65,0/-3.45,4/-3.45,8/-3.45}{
+\draw[draw=teal!80!black,fill=blue!6] (\x-1.85,\y-.34) rectangle (\x+1.85,\y+.34);
+\draw[draw=teal!80!black,dashed] (\x,\y-.34)--(\x,\y+.34);
+\node at (\x-.925,\y) {Поток 0};
+\node at (\x+.925,\y) {Поток 1};
+}
+\end{tikzpicture}
+\caption{Расположение процессов и потоков в четырёх версиях при максимальном числе ресурсов каждой версии. Сплошная рамка обозначает процесс}
+\end{figure}

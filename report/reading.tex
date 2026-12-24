@@ -1,0 +1,25 @@
+\subsection{Отбор строк и организация памяти}
+В последовательном режиме функция \texttt{load\_csv} читает файл от начала до конца. В параллельных режимах каждый читатель получает свой диапазон. Заголовок нужен всем читателям для определения позиций семи полей. В число записей он не входит.
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small, every node/.style={align=center},
+box/.style={draw=teal!80!black,fill=teal!4,minimum width=42mm,minimum height=13mm},
+arrow/.style={-{Stealth},thick}]
+\node[box] (a) at (0,0) {Прочитать заголовок\\и найти поля};
+\node[box] (b) at (5.1,0) {Найти начало первой\\целой записи};
+\node[box] (c) at (10.2,0) {Проверить позицию\\начала строки};
+\node[diamond,aspect=2.6,draw,fill=orange!10] (d) at (10.2,-2.1) {В диапазоне?};
+\node[box] (e) at (5.1,-2.1) {Прочитать строку,\\проверить 45 полей};
+\node[diamond,aspect=2.4,draw,fill=orange!10] (f) at (0,-2.1) {MBA?};
+\node[box] (g) at (0,-4.3) {Проверить значения,\\сохранить объект};
+\node[box] (h) at (5.1,-4.3) {Перейти к началу\\следующей строки};
+\node[box] (z) at (10.2,-4.3) {Вернуть массивы\\и счётчики};
+\foreach \x/\y in {a/b,b/c,c/d,e/f,g/h}\draw[arrow] (\x)--(\y);
+\draw[arrow] (d)--node[above]{Да}(e);
+\draw[arrow] (d)--node[right]{Нет}(z);
+\draw[arrow] (f)--node[left]{Да}(g);
+\draw[arrow] (f.south east) |- node[above,pos=.7]{Нет} ([yshift=10mm]h.center) -- (h.north);
+\draw[arrow] (h.south) -- ++(0,-4mm) -| (13,-.1) |- (c.east);
+\end{tikzpicture}
+\caption{Чтение одного диапазона при корректном формате данных}
+\end{figure}
+Массив \texttt{Point} хранит по три числа на объект. В параллельном ему массиве \texttt{Details} под тем же индексом находятся идентификатор, диаметр и альбедо. Ёмкость начинается с 4\,096 объектов и удваивается при заполнении. После чтения \texttt{standardize} преобразует координаты на месте. Функция \texttt{kmeans} записывает номера групп в массив \texttt{labels}. При подсчёте итогов \texttt{summarize} снова обращается к \texttt{Details} по индексам точек.

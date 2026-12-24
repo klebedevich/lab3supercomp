@@ -1,0 +1,90 @@
+\clearpage
+\unnumbered{Приложение Б. Сборка и запуск программ}
+\subsection*{Подготовка на управляющем узле}
+Все команды приложения выполняются из одного терминала на \texttt{client}. Предполагаются одинаковый путь к проекту и настроенный доступ по SSH. Сначала проверяют наличие средств разработки и собирают четыре программы.
+\begin{Verbatim}[fontsize=\small]
+cd ~/courseworksupercomp
+which mpirun
+which mpicc
+make build/sequential build/openmp build/mpi build/hybrid
+\end{Verbatim}
+\begin{table}[H]\centering
+\caption{Параметры сборки помимо общих флагов оптимизации}\label{lasttable}
+\begin{tabular}{llll}\toprule
+Файл в build & Точка входа & Компилятор & Параметры\\\midrule
+sequential & sequential.c & cc & ---\\
+openmp & sequential.c & cc & \texttt{-fopenmp}\\
+mpi & mpi.c & mpicc & \texttt{-DUSE\_MPI}\\
+hybrid & mpi.c & mpicc & \texttt{-DUSE\_MPI -fopenmp}\\\bottomrule
+\end{tabular}\end{table}
+Если двоичные файлы уже размещены на узлах и не менялись, копирование пропускают. Следующие команды обновляют программы в существующих каталогах \texttt{build}. Данные остаются на узлах. Суммы исходного файла на трёх узлах должны совпасть с первой суммой из приложения А.
+\begin{Verbatim}[fontsize=\small]
+scp build/sequential build/openmp cn01:"$PWD/build/"
+for h in cn01 cn02 cn03; do
+  scp build/mpi build/hybrid "$h:$PWD/build/"
+  ssh "$h" 'cd ~/courseworksupercomp && sha256sum data/dataset.csv'
+done
+\end{Verbatim}
+\subsection*{Эталон и два режима OpenMP}
+Каждая программа принимает путь к CSV, каталог вывода и число групп. В примерах файлы создаются на cn01 в каталогах с префиксом \texttt{demo\_}. Повторный запуск обновляет только результаты соответствующего примера.
+\begin{Verbatim}[fontsize=\small]
+ssh cn01 'cd ~/courseworksupercomp &&
+  ./build/sequential data/dataset.csv build/demo_seq 5'
+ssh cn01 'cd ~/courseworksupercomp &&
+  OMP_NUM_THREADS=1 OMP_DYNAMIC=FALSE ./build/openmp \
+  data/dataset.csv build/demo_omp1 5'
+ssh cn01 'cd ~/courseworksupercomp &&
+  OMP_NUM_THREADS=2 OMP_DYNAMIC=FALSE ./build/openmp \
+  data/dataset.csv build/demo_omp2 5'
+\end{Verbatim}
+
+\clearpage
+\subsection*{Три режима MPI}
+В каждом процессе задан один поток. Ключ \texttt{-x} передаёт экспортированную переменную процессам Open MPI~\cite{launch}. Для двух процессов на cn01 используется транспорт общей памяти \texttt{sm} из Open MPI 5.
+\begin{Verbatim}[fontsize=\small]
+export OMP_NUM_THREADS=1
+mpirun --mca btl self,sm -np 2 --host cn01:2 --map-by slot \
+  --bind-to none -x OMP_NUM_THREADS --wdir "$PWD" \
+  ./build/mpi data/dataset.csv build/demo_mpi1x2 5
+
+mpirun -np 2 --host cn01,cn02 --map-by slot \
+  --bind-to none -x OMP_NUM_THREADS --wdir "$PWD" \
+  ./build/mpi data/dataset.csv build/demo_mpi2x1 5
+
+mpirun -np 3 --host cn01,cn02,cn03 --map-by slot \
+  --bind-to none -x OMP_NUM_THREADS --wdir "$PWD" \
+  ./build/mpi data/dataset.csv build/demo_mpi3x1 5
+\end{Verbatim}
+\subsection*{Два гибридных режима}
+Опция \texttt{--map-by ppr:1:node} задаёт один процесс на узел. В каждом процессе запрашиваются два потока. В диагностике проверяются поля \texttt{host}, \texttt{rank}, \texttt{OMP\_NUM\_THREADS} и \texttt{team}.
+\begin{Verbatim}[fontsize=\small]
+export OMP_NUM_THREADS=2
+mpirun -np 2 --host cn01,cn02 --map-by ppr:1:node \
+  --bind-to none -x OMP_NUM_THREADS --wdir "$PWD" \
+  ./build/hybrid data/dataset.csv build/demo_hybrid2x2 5
+
+mpirun -np 3 --host cn01,cn02,cn03 --map-by ppr:1:node \
+  --bind-to none -x OMP_NUM_THREADS --wdir "$PWD" \
+  ./build/hybrid data/dataset.csv build/demo_hybrid3x2 5
+\end{Verbatim}
+\subsection*{Проверка всех семи вариантов относительно эталона}
+После восьми запусков команда \texttt{cmp} сравнивает назначения побайтово. При первом различии цикл завершается с ошибкой. Для вещественных величин в таблицах групп используется проверка с допуском в скрипте общей серии.
+\begin{Verbatim}[fontsize=\small]
+ssh cn01 'cd ~/courseworksupercomp/build || exit 1
+  for m in omp1 omp2 mpi1x2 mpi2x1 mpi3x1 hybrid2x2 hybrid3x2; do
+    cmp demo_seq/assignments.csv "demo_$m/assignments.csv" || exit 1
+    echo "$m OK"
+  done'
+\end{Verbatim}
+
+\clearpage
+\subsection*{Файл сборки Makefile}
+Для всех четырёх программ компилятор использует общие файлы из каталога \texttt{src}. Цель \texttt{verify} дополнительно требует подготовленной выборки \texttt{data/mba.csv} и скрипта \texttt{scripts/verify.py}.
+\VerbatimInput[fontsize=\small,breaklines,frame=lines]{code/Makefile}
+\subsection*{Повторение измерительной серии}
+Для запуска серии с прогревом и пятью повторами на подготовленном стенде на \texttt{client} выполняют
+\begin{Verbatim}[fontsize=\small]
+cd ~/courseworksupercomp
+python3 scripts/benchmark_mpi.py --all
+\end{Verbatim}
+Эта команда перезаписывает таблицы серии в \texttt{results/comparison} на \texttt{client} и результаты в каталогах \texttt{build/comparison\_*} на cn01. Для демонстрации без изменения серии применяются отдельные команды с предыдущих страниц.

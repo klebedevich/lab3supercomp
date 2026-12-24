@@ -164,6 +164,7 @@ pdflatex -interaction=nonstopmode -halt-on-error report.tex
 python3 scripts/audit.py
 python3 scripts/check_k.py
 python3 scripts/figures.py
+python3 scripts/input_figures.py
 python3 scripts/report_tables.py
 ```
 
