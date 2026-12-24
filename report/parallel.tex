@@ -1,0 +1,17 @@
+\begin{figure}[H]\centering
+\begin{tikzpicture}[every node/.style={align=center,font=\small},arr/.style={-{Stealth},thick},
+op/.style={draw=teal!70!black,fill=teal!5,minimum width=42mm,minimum height=11mm}]
+\node[op,minimum width=145mm] (top) at (0,0) {Одинаковые копии CSV на узлах. Размер файла $B$ байт};
+\foreach \x/\n in {-5/1,0/2,5/3}{
+\node[op] (p\n) at (\x,-2) {cn0\n, процесс \the\numexpr\n-1\relax\\доля файла \n{} из 3};
+\node[op,fill=blue!4] (t\n) at (\x,-4) {Два потока OpenMP\\локальные суммы};
+\draw[arr] (\x,-.55) -- (p\n);
+\draw[arr] (p\n) -- (t\n);
+\draw[arr] (t\n) -- (\x,-5.45);
+}
+\node[op,minimum width=145mm,fill=orange!10] (r) at (0,-6) {MPI\_Allreduce. Общие суммы координат, численности и число изменений};
+\node[op,minimum width=145mm] (end) at (0,-7.8) {Каждый процесс обновляет центры и проверяет условие остановки};
+\draw[arr] (r)--(end);
+\end{tikzpicture}
+\caption{Распределение данных и одна итерация в гибридном режиме}
+\end{figure}
