@@ -1,4 +1,4 @@
-"""Check the C output independently against prepare.py's reference sample."""
+"""Check the C output independently against the original asteroid catalogue."""
 import csv
 import math
 import sys
@@ -23,8 +23,11 @@ def verify(reference, output):
     counts = [[0]*5 for _ in clusters]
     sse = [0.0]*len(clusters)
     n = 0
-    with open(reference) as src, open(output / "assignments.csv") as labels:
-        for row, label in zip_longest(csv.DictReader(src), csv.DictReader(labels)):
+    with open(reference, encoding="utf-8-sig", newline="") as src, open(output / "assignments.csv") as labels:
+        records = (row for row in csv.DictReader(src) if row["class"].strip() == "MBA")
+        for row, label in zip_longest(records, csv.DictReader(labels)):
+            if row is not None:
+                row = {key: row[key].strip() for key in ("id", *keys)}
             check(row and label and row["id"] == label["id"], f"ID mismatch at record {n+1}")
             c = int(label["cluster"])-1
             check(0 <= c < len(clusters), "Invalid label")

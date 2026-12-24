@@ -12,7 +12,7 @@ run: build/sequential
 	./build/sequential data/dataset.csv build/seq 5
 
 verify: run
-	python3 scripts/verify.py data/mba.csv build/seq
+	python3 scripts/verify.py data/dataset.csv build/seq
 
 OMP_CC ?= $(CC)
 build/openmp: $(SOURCES) src/asteroids.h src/results.h src/distributed.h

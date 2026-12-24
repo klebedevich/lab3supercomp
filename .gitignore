@@ -2,3 +2,8 @@
 /build/
 __pycache__/
 .DS_Store
+/personal/
+/presentation/
+/q.log
+/report/*
+!/report/report.pdf

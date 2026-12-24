@@ -93,4 +93,4 @@ with (out/'timing.csv').open('w') as f:
             for field,v in [(mean,t),(speed,ratio),(eff,100*ratio/workers[mode])]:
                 require(abs(float(r[field])-v)<5.1e-7,(mode,field))
         w.writerow([mode,*[f'{v:.6f}' for v in [*[avg(mode,k) for k in cols],min(values),max(values),statistics.stdev(values),avg(mode,'wall_s')-avg(mode,'total_s')]]])
-print("PASS: input hashes, assignments, 48 runs, placement, 40 timing records, 8 summaries and final cluster tables")
+print("PASS: input hash, assignments, 48 runs, placement, 40 timing records, 8 summaries and final cluster tables")
