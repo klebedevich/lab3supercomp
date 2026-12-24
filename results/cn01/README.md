@@ -5,7 +5,7 @@
 Команда сборки в каталоге проекта на client
 
 ```sh
-gcc -O3 -std=c11 -Wall -Wextra -Wpedantic -ffp-contract=off src/sequential.c src/dataset.c src/kmeans.c -o build/sequential -lm
+gcc -O3 -std=c11 -Wall -Wextra -Wpedantic -ffp-contract=off src/sequential.c src/dataset.c src/kmeans.c src/results.c -o build/sequential -lm
 ```
 
 Повтор серии с client с выводом в отдельный каталог на cn01
