@@ -49,7 +49,7 @@ make
 
 ```sh
 mkdir -p build
-gcc -O3 -std=c11 -ffp-contract=off src/sequential.c src/dataset.c src/kmeans.c -o build/sequential -lm
+gcc -O3 -std=c11 -ffp-contract=off src/sequential.c src/dataset.c src/kmeans.c src/results.c -o build/sequential -lm
 ```
 
 Последний аргумент задаёт K. В каталоге вывода создаются или перезаписываются assignments.csv (идентификатор и номер группы) и clusters.csv (численность, доля, центры в исходных единицах, статистика известных диаметров и альбедо, сумма квадратов расстояний SSE). Для разных экспериментов используйте разные каталоги.
@@ -68,3 +68,47 @@ sh scripts/benchmark_seq.sh
 Для make verify нужны файлы проверки от scripts/prepare.py. Проверяются порядок идентификаторов, ближайшие центры, размеры групп, средние, доли и SSE. Скрипт замеров делает прогрев, пять повторов при K=5 с побайтовым сравнением результатов и по одному запуску при K от 1 до 10. Таблицы сохраняются в build/benchmark.
 
 В results/local сохранены предварительные результаты на Mac ARM64 (Apple Clang 21). Это проверка до переноса на cn01. При переходе от K=2 к 3 SSE уменьшается примерно на 28 %, от 3 к 4 на 15 %, от 4 к 5 на 10 %. Однозначного оптимума при K=5 не видно. Пять групп взяты как рабочий вариант для сравнения реализаций. Для окончательного выбора стоит проверить устойчивость при разных начальных центрах.
+
+## OpenMP на одном узле
+
+Обе версии собираются из одних исходников. При сборке с `-fopenmp` компилятор определяет `_OPENMP`. В этом режиме потоки читают свои диапазоны байтов через отдельные файловые дескрипторы и отбирают строки MBA. Каждая запись относится к диапазону, содержащему её первый байт. После чтения части соединяются в исходном порядке, чтобы сохранить индексы для K-means++.
+
+Стандартизация и назначение объектов ближайшим центрам выполняются параллельно. OpenMP объединяет локальные суммы координат, размеры групп и число изменённых назначений в конце цикла. Инициализация K-means++, обновление центров, итоговая статистика и запись результатов остаются последовательными.
+
+Сборка на client из ~/courseworksupercomp и передача на cn01 без установки дополнительных пакетов
+
+```sh
+gcc -O3 -std=c11 -Wall -Wextra -Wpedantic -ffp-contract=off -fopenmp src/sequential.c src/dataset.c src/kmeans.c src/results.c -o build/openmp -lm
+scp build/openmp cn01:courseworksupercomp/build/
+scp scripts/benchmark_omp.sh cn01:courseworksupercomp/scripts/
+```
+
+На Mac с установленным GCC 15 можно использовать `make build/openmp OMP_CC=gcc-15`.
+
+Команды в ~/courseworksupercomp на cn01 для одного запуска и для повторения всей серии в отдельном каталоге
+
+```sh
+OMP_DYNAMIC=FALSE OMP_NUM_THREADS=2 ./build/openmp data/dataset.csv build/omp2 5
+sh scripts/benchmark_omp.sh build/omp_repeat
+```
+
+Результаты и методика приведены в [results/cn01/openmp](results/cn01/openmp/README.md).
+
+## MPI на одном, двух и трёх узлах
+
+Управление и компиляция выполняются на client. На cn01, cn02 и cn03 лежит одна и та же копия исходного CSV по пути ~/courseworksupercomp/data/dataset.csv. На client в ~/courseworksupercomp можно выполнить следующие команды.
+
+```sh
+mpicc -O3 -std=c11 -Wall -Wextra -Wpedantic -ffp-contract=off -DUSE_MPI src/mpi.c src/dataset.c src/kmeans.c src/results.c -o build/mpi -lm
+for node in cn01 cn02 cn03; do
+    scp build/mpi "$node":courseworksupercomp/build/
+done
+export OMP_NUM_THREADS=1
+mpirun -np 3 --host cn01,cn02,cn03 --map-by slot --bind-to none -x OMP_NUM_THREADS --wdir "$PWD" ./build/mpi data/dataset.csv build/mpi_demo 5
+```
+
+При наличии make программа также собирается командой `make build/mpi`. Для запуска двух процессов на одном узле задайте `-np 2 --host cn01:2 --mca btl self,sm`, для двух узлов — `-np 2 --host cn01,cn02`. У каждого процесса свой диапазон байтов. Строка обрабатывается процессом, которому принадлежит её первый байт. Перед запуском нужно обеспечить одинаковые локальные копии CSV. Код не использует общее сетевое хранилище.
+
+Для стандартизации все процессы получают общие суммы и размеры выборки. При выборе каждого центра K-means++ процессы обмениваются весами своих частей через MPI_Allgather. Владелец нужной точки передаёт её координаты через MPI_Bcast. На каждой итерации MPI_Allreduce объединяет локальные суммы координат, размеры групп и количество изменений. Остановка происходит одновременно на всех узлах. В конце MPI_Gatherv собирает готовые строки распределения в порядке исходного файла. В примере результат будет на cn01 в build/mpi_demo.
+
+Для воспроизведения эксперимента запустите на client `python3 scripts/benchmark_mpi.py`. Скрипт перезаписывает таблицы серии в results/mpi на client и результаты отдельных режимов в build/trial_* на cn01. Контрольные суммы для проверки на cn01 вычисляются после каждого запуска вне замеров. Методика и сохранённые результаты доступны в [results/mpi](results/mpi/README.md).

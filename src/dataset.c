@@ -1,5 +1,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "asteroids.h"
+#ifdef _OPENMP
+#include <omp.h>
+#include <sys/stat.h>
+#endif
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -57,7 +61,7 @@ static double number(char *s, size_t line, int optional) {
     return v;
 }
 
-Dataset load_csv(const char *path) {
+Dataset read_part(const char *path, off_t start, off_t end) {
     FILE *file = fopen(path, "r");
     if (!file) { perror(path); exit(EXIT_FAILURE); }
     Dataset d = {0};
@@ -66,7 +70,11 @@ Dataset load_csv(const char *path) {
     enum { ID, A, E, I, DIAM, ALBEDO, CLASS, NCOLS };
     const char *names[] = {"id","a","e","i","diameter","albedo","class"};
     int col[NCOLS];
-    while (getline(&buf, &size, file) >= 0) {
+    off_t pos = 0;
+    ssize_t bytes;
+    while ((line == 0 || end < 0 || pos < end) &&
+           (bytes = getline(&buf, &size, file)) >= 0) {
+        pos += bytes;
         ++line;
         buf[strcspn(buf, "\r\n")] = 0;
         if (split(buf, fields, line) != 45) invalid(line, "expected 45 columns");
@@ -76,6 +84,14 @@ Dataset load_csv(const char *path) {
                 while (b < 45 && strcmp(fields[b], names[j])) ++b;
                 if (b == 45) invalid(line, names[j]);
                 col[j] = b;
+            }
+            // Берём записи, начало которых попало в [start, end).
+            // Если граница ровно на начале строки, читаем только предыдущий LF.
+            if (start > pos) {
+                if (fseeko(file, start-1, SEEK_SET)) fail("Cannot seek in CSV");
+                bytes = getline(&buf, &size, file);
+                if (bytes < 0) fail("Cannot read CSV boundary");
+                pos = start-1 + bytes;
             }
             continue;
         }
@@ -99,9 +115,50 @@ Dataset load_csv(const char *path) {
         r->albedo = number(fields[col[ALBEDO]], line, 1);
         d.points[d.n++] = x;
     }
-    if (!feof(file)) fail("CSV read error");
+    if (ferror(file) || (!feof(file) && (end < 0 || pos < end))) fail("CSV read error");
     free(buf);
     fclose(file);
+    return d;
+}
+
+Dataset load_csv(const char *path) {
+#ifndef _OPENMP
+    Dataset d = read_part(path, 0, -1);
+#else
+    struct stat st;
+    if (stat(path, &st) || !S_ISREG(st.st_mode)) fail("Expected a regular CSV file");
+    Dataset *parts = calloc(omp_get_max_threads(), sizeof *parts);
+    if (!parts) fail("Out of memory");
+    int threads = 0;
+    #pragma omp parallel
+    {
+        int t = omp_get_thread_num(), nt = omp_get_num_threads();
+        if (t == 0) threads = nt;
+        parts[t] = read_part(path, st.st_size*t/nt, st.st_size*(t+1)/nt);
+    }
+    fprintf(stderr, "threads=%d\n", threads);
+    // Сохраняем порядок строк и, следовательно, индексы для K-means++.
+    Dataset d = parts[0];
+    size_t total = 0;
+    for (int t=0; t<threads; ++t) total += parts[t].n;
+    if (total > d.n) {
+        d.points = realloc(d.points, total * sizeof *d.points);
+        d.details = realloc(d.details, total * sizeof *d.details);
+        if (!d.points || !d.details) fail("Out of memory");
+    }
+    for (int t=1; t<threads; ++t) {
+        Dataset part = parts[t];
+        d.rows += part.rows;
+        if (part.n) {
+            memcpy(d.points+d.n, part.points, part.n*sizeof *d.points);
+            memcpy(d.details+d.n, part.details, part.n*sizeof *d.details);
+            d.n += part.n;
+        }
+        free(part.points);
+        free(part.details);
+    }
+    free(parts);
+#endif
     if (!d.n) fail("No MBA objects");
     return d;
 }

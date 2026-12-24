@@ -1,8 +1,9 @@
 CC ?= cc
 CFLAGS ?= -O3 -std=c11 -Wall -Wextra -Wpedantic -ffp-contract=off
-SOURCES = src/sequential.c src/dataset.c src/kmeans.c
+COMMON = src/dataset.c src/kmeans.c src/results.c
+SOURCES = src/sequential.c $(COMMON)
 
-build/sequential: $(SOURCES) src/asteroids.h
+build/sequential: $(SOURCES) src/asteroids.h src/results.h
 	mkdir -p build
 	$(CC) $(CFLAGS) $(SOURCES) -o $@ -lm
 
@@ -12,3 +13,13 @@ run: build/sequential
 
 verify: run
 	python3 scripts/verify.py data/mba.csv build/seq
+
+OMP_CC ?= $(CC)
+build/openmp: $(SOURCES) src/asteroids.h src/results.h
+	mkdir -p build
+	$(OMP_CC) $(CFLAGS) -fopenmp $(SOURCES) -o $@ -lm
+
+MPICC ?= mpicc
+build/mpi: src/mpi.c $(COMMON) src/asteroids.h src/results.h src/distributed.h
+	mkdir -p build
+	$(MPICC) $(CFLAGS) -DUSE_MPI src/mpi.c $(COMMON) -o $@ -lm

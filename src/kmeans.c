@@ -1,4 +1,7 @@
 #include "asteroids.h"
+#ifdef USE_MPI
+#include "distributed.h"
+#endif
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -7,6 +10,10 @@
 static void add(Point *s, Point p) {
     s->a += p.a; s->e += p.e; s->i += p.i;
 }
+#ifdef _OPENMP
+// Каждый поток складывает координаты в собственную копию Point.
+#pragma omp declare reduction(point_sum : Point : add(&omp_out, omp_in)) initializer(omp_priv = (Point){0})
+#endif
 static Point divide(Point p, size_t n) {
     return (Point){p.a/n, p.e/n, p.i/n};
 }
@@ -20,14 +27,31 @@ double distance2(Point x, Point y) {
 
 Scale standardize(Point *x, size_t n) {
     Point sum = {0}, squares = {0};
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) reduction(point_sum:sum)
+#endif
     for (size_t j=0; j<n; ++j) add(&sum, x[j]);
-    Point mean = divide(sum,n);
+    size_t total = n;
+#ifdef USE_MPI
+    total = global_count();
+    combine_points(&sum,1);
+#endif
+    Point mean = divide(sum,total);
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) reduction(point_sum:squares)
+#endif
     for (size_t j=0; j<n; ++j) {
         Point d = delta(x[j],mean);
         add(&squares, (Point){d.a*d.a, d.e*d.e, d.i*d.i});
     }
-    Point sd = {sqrt(squares.a/n), sqrt(squares.e/n), sqrt(squares.i/n)};
+#ifdef USE_MPI
+    combine_points(&squares,1);
+#endif
+    Point sd = {sqrt(squares.a/total), sqrt(squares.e/total), sqrt(squares.i/total)};
     if (!sd.a || !sd.e || !sd.i) fail("Constant orbital feature");
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static)
+#endif
     for (size_t j=0; j<n; ++j) {
         Point d = delta(x[j],mean);
         x[j] = (Point){d.a/sd.a, d.e/sd.e, d.i/sd.i};
@@ -45,9 +69,13 @@ static double sample(uint32_t *state) {
 // квадрату расстояния до ближайшего из уже выбранных центров.
 static void initialize(const Point *x, size_t n, Point *centers, int k) {
     uint32_t seed = 42;
-    double *best = malloc(n * sizeof *best);
+    double *best = malloc((n ? n : 1) * sizeof *best);
     if (!best) fail("Out of memory");
+#ifdef USE_MPI
+    centers[0] = select_center(x,n,NULL,(double)n,sample(&seed));
+#else
     centers[0] = x[(size_t)(sample(&seed)*n)];
+#endif
     for (int c=1; c<k; ++c) {
         double sum = 0;
         for (size_t j=0; j<n; ++j) {
@@ -55,11 +83,15 @@ static void initialize(const Point *x, size_t n, Point *centers, int k) {
             if (c == 1 || d < best[j]) best[j] = d;
             sum += best[j];
         }
+#ifdef USE_MPI
+        centers[c] = select_center(x,n,best,sum,sample(&seed));
+#else
         if (!(sum > 0)) fail("Too few distinct points");
         double target = sample(&seed)*sum;
         size_t j = 0;
         while (j+1 < n && target >= best[j]) target -= best[j++];
         centers[c] = x[j];
+#endif
     }
     free(best);
 }
@@ -74,6 +106,9 @@ int kmeans(const Point *x, size_t n, int k, Point *centers, int *labels) {
         memset(sums,0,k*sizeof *sums);
         memset(counts,0,k*sizeof *counts);
         size_t changed = 0;
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(static) reduction(+:changed,counts[:k]) reduction(point_sum:sums[:k])
+#endif
         for (size_t j=0; j<n; ++j) {
             int nearest = 0;
             double best = distance2(x[j],centers[0]);
@@ -86,6 +121,10 @@ int kmeans(const Point *x, size_t n, int k, Point *centers, int *labels) {
             add(&sums[nearest], x[j]);
             ++counts[nearest];
         }
+#ifdef USE_MPI
+        combine_points(sums,k);
+        changed = combine_counts(counts,k,changed);
+#endif
         for (int c=0; c<k; ++c) {
             if (!counts[c]) fail("Empty cluster");
             centers[c] = divide(sums[c],counts[c]);
