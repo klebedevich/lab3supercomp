@@ -1,0 +1,133 @@
+round 0 seq
+round 0 mpi1x2
+rank=1 host=cn01 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 0 mpi2x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 0 mpi3x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=1 team=1 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=313931 mba=294793
+round 0 omp1
+threads=1
+round 0 omp2
+threads=2
+round 0 hybrid2x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=472797 mba=441449
+round 0 hybrid3x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=2 team=2 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=313931 mba=294793
+round 1 mpi1x2
+rank=1 host=cn01 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 1 mpi2x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 1 mpi3x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=1 team=1 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=313931 mba=294793
+round 1 omp1
+threads=1
+round 1 omp2
+threads=2
+round 1 hybrid2x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=472797 mba=441449
+round 1 hybrid3x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=2 team=2 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=313931 mba=294793
+round 1 seq
+round 2 mpi2x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 2 mpi3x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=1 team=1 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=313931 mba=294793
+round 2 omp1
+threads=1
+round 2 omp2
+threads=2
+round 2 hybrid2x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=472797 mba=441449
+round 2 hybrid3x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=2 team=2 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=313931 mba=294793
+round 2 seq
+round 2 mpi1x2
+rank=1 host=cn01 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 3 mpi3x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=1 team=1 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=313931 mba=294793
+round 3 omp1
+threads=1
+round 3 omp2
+threads=2
+round 3 hybrid2x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=472797 mba=441449
+round 3 hybrid3x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=2 team=2 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=313931 mba=294793
+round 3 seq
+round 3 mpi1x2
+rank=1 host=cn01 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 3 mpi2x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 4 omp1
+threads=1
+round 4 omp2
+threads=2
+round 4 hybrid2x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=472797 mba=441449
+round 4 hybrid3x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=2 team=2 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=313931 mba=294793
+round 4 seq
+round 4 mpi1x2
+rank=1 host=cn01 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 4 mpi2x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 4 mpi3x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=1 team=1 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=313931 mba=294793
+round 5 omp2
+threads=2
+round 5 hybrid2x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=472797 mba=441449
+round 5 hybrid3x2
+rank=1 host=cn02 OMP_NUM_THREADS=2 team=2 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=2 team=2 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=2 team=2 rows=313931 mba=294793
+round 5 seq
+round 5 mpi1x2
+rank=1 host=cn01 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 5 mpi2x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=485727 mba=414505
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=472797 mba=441449
+round 5 mpi3x1
+rank=1 host=cn02 OMP_NUM_THREADS=1 team=1 rows=320856 mba=290646
+rank=2 host=cn03 OMP_NUM_THREADS=1 team=1 rows=323737 mba=270515
+rank=0 host=cn01 OMP_NUM_THREADS=1 team=1 rows=313931 mba=294793
+round 5 omp1
+threads=1
+DONE

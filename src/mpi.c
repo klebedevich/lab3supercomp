@@ -2,6 +2,9 @@
 #include "distributed.h"
 #include "results.h"
 #include <mpi.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -13,6 +16,10 @@ static double *weights_by_rank;
 
 void fail(const char *message) {
     fprintf(stderr,"Rank %d: %s\n",rank,message);
+#ifdef _OPENMP
+    // MPI_THREAD_FUNNELED разрешает вызовы MPI только из главного потока.
+    if (omp_get_thread_num() != 0) exit(EXIT_FAILURE);
+#endif
     MPI_Abort(MPI_COMM_WORLD,1);
     exit(EXIT_FAILURE);
 }
@@ -132,7 +139,14 @@ static void gather_csv(const char *dir, Dataset d, const int *labels) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _OPENMP
+    int provided;
+    MPI_Init_thread(&argc,&argv,MPI_THREAD_FUNNELED,&provided);
+    if (provided < MPI_THREAD_FUNNELED) fail("MPI_THREAD_FUNNELED is required");
+    omp_set_dynamic(0);
+#else
     MPI_Init(&argc,&argv);
+#endif
     MPI_Comm_rank(MPI_COMM_WORLD,&rank);
     MPI_Comm_size(MPI_COMM_WORLD,&ranks);
     if (argc!=4) fail("Usage: mpi INPUT.csv OUTPUT_DIR K");
@@ -144,12 +158,13 @@ int main(int argc, char **argv) {
     int length;
     MPI_Get_processor_name(host,&length);
     const char *threads = getenv("OMP_NUM_THREADS");
-    fprintf(stderr,"rank=%d host=%s OMP_NUM_THREADS=%s\n",rank,host,threads ? threads : "unset");
+
     MPI_Barrier(MPI_COMM_WORLD);
     double start = MPI_Wtime();
     struct stat st;
     if (stat(argv[1],&st) || !S_ISREG(st.st_mode)) fail("Expected regular input file");
-    Dataset d = read_part(argv[1],st.st_size*rank/ranks,st.st_size*(rank+1)/ranks);
+    int team;
+    Dataset d = read_part(argv[1],st.st_size*rank/ranks,st.st_size*(rank+1)/ranks,&team);
     unsigned long long sizes[2] = {d.rows,d.n};
     MPI_Allreduce(MPI_IN_PLACE,sizes,2,MPI_UNSIGNED_LONG_LONG,MPI_SUM,MPI_COMM_WORLD);
     total = sizes[1];
@@ -172,6 +187,8 @@ int main(int argc, char **argv) {
     double times[] = {loaded-start,normalized-loaded,clustered-normalized,
                       counted-clustered,saved-counted,saved-start}, max_times[6];
     MPI_Reduce(times,max_times,6,MPI_DOUBLE,MPI_MAX,0,MPI_COMM_WORLD);
+    fprintf(stderr,"rank=%d host=%s OMP_NUM_THREADS=%s team=%d rows=%zu mba=%zu\n",
+            rank,host,threads ? threads : "unset",team,d.rows,d.n);
     if (!rank) {
         puts("rows,mba,k,iterations,sse,load_s,normalize_s,kmeans_s,stats_s,save_s,total_s");
         printf("%llu,%zu,%d,%d,%.10f",sizes[0],total,k,iters,sse);

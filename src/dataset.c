@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "asteroids.h"
+#include "distributed.h"
 #ifdef _OPENMP
 #include <omp.h>
 #include <sys/stat.h>
@@ -61,7 +61,7 @@ static double number(char *s, size_t line, int optional) {
     return v;
 }
 
-Dataset read_part(const char *path, off_t start, off_t end) {
+static Dataset read_range(const char *path, off_t start, off_t end) {
     FILE *file = fopen(path, "r");
     if (!file) { perror(path); exit(EXIT_FAILURE); }
     Dataset d = {0};
@@ -121,12 +121,14 @@ Dataset read_part(const char *path, off_t start, off_t end) {
     return d;
 }
 
-Dataset load_csv(const char *path) {
+// Один процесс обрабатывает [start,end). В гибридном режиме каждый
+// поток работает только внутри диапазона своего MPI-процесса.
+Dataset read_part(const char *path, off_t start, off_t end, int *team) {
 #ifndef _OPENMP
-    Dataset d = read_part(path, 0, -1);
+    *team = 1;
+    return read_range(path, start, end);
 #else
-    struct stat st;
-    if (stat(path, &st) || !S_ISREG(st.st_mode)) fail("Expected a regular CSV file");
+    off_t span = end - start;
     Dataset *parts = calloc(omp_get_max_threads(), sizeof *parts);
     if (!parts) fail("Out of memory");
     int threads = 0;
@@ -134,9 +136,9 @@ Dataset load_csv(const char *path) {
     {
         int t = omp_get_thread_num(), nt = omp_get_num_threads();
         if (t == 0) threads = nt;
-        parts[t] = read_part(path, st.st_size*t/nt, st.st_size*(t+1)/nt);
+        parts[t] = read_range(path, start + span*t/nt, start + span*(t+1)/nt);
     }
-    fprintf(stderr, "threads=%d\n", threads);
+    *team = threads;
     // Сохраняем порядок строк и, следовательно, индексы для K-means++.
     Dataset d = parts[0];
     size_t total = 0;
@@ -158,6 +160,19 @@ Dataset load_csv(const char *path) {
         free(part.details);
     }
     free(parts);
+    return d;
+#endif
+}
+
+Dataset load_csv(const char *path) {
+    int team;
+#ifndef _OPENMP
+    Dataset d = read_part(path,0,-1,&team);
+#else
+    struct stat st;
+    if (stat(path, &st) || !S_ISREG(st.st_mode)) fail("Expected a regular CSV file");
+    Dataset d = read_part(path,0,st.st_size,&team);
+    fprintf(stderr,"threads=%d\n",team);
 #endif
     if (!d.n) fail("No MBA objects");
     return d;
